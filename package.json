@@ -1,0 +1,29 @@
+{
+  "name": "chinese-traditional-colors",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "dev": "next dev --webpack",
+    "build": "next build --webpack",
+    "start": "next start",
+    "lint": "tsc --noEmit",
+    "test:data": "node tests/colors-data-quality.test.mjs",
+    "test:legacy": "node tests/v2-behavior.test.mjs && node tests/runtime-smoke.test.mjs",
+    "test:migration": "node tests/next-migration-structure.test.mjs",
+    "test": "npm run test:data && npm run test:legacy && npm run test:migration"
+  },
+  "dependencies": {
+    "next": "latest",
+    "react": "latest",
+    "react-dom": "latest"
+  },
+  "devDependencies": {
+    "@types/node": "latest",
+    "@types/react": "latest",
+    "@types/react-dom": "latest",
+    "typescript": "latest"
+  },
+  "overrides": {
+    "postcss": "^8.5.15"
+  }
+}
