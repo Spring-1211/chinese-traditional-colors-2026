@@ -19,6 +19,7 @@ import {
   suggestFamily
 } from "@/lib/color-utils";
 import { ColorCard } from "./color-card";
+import { ProfessionalColorPicker } from "./professional-color-picker";
 
 type TraditionalColorsAppProps = {
   colors: readonly TraditionalColor[];
@@ -51,6 +52,7 @@ export function TraditionalColorsApp({ colors }: TraditionalColorsAppProps) {
   const [paletteScrollRequest, setPaletteScrollRequest] = useState(0);
   const [exportOpen, setExportOpen] = useState(false);
   const [addOpen, setAddOpen] = useState(false);
+  const [pickerOpen, setPickerOpen] = useState(false);
   const [selectedColor, setSelectedColor] = useState<TraditionalColor | null>(null);
   const [draftName, setDraftName] = useState("");
   const [draftHex, setDraftHex] = useState("#C35C6A");
@@ -150,7 +152,19 @@ export function TraditionalColorsApp({ colors }: TraditionalColorsAppProps) {
   }
 
   async function copyText(text: string) {
-    await navigator.clipboard.writeText(text);
+    try {
+      await navigator.clipboard.writeText(text);
+    } catch {
+      const textarea = document.createElement("textarea");
+      textarea.value = text;
+      textarea.setAttribute("readonly", "");
+      textarea.style.position = "fixed";
+      textarea.style.opacity = "0";
+      document.body.appendChild(textarea);
+      textarea.select();
+      document.execCommand("copy");
+      textarea.remove();
+    }
     setNotice("已复制到剪贴板");
     window.setTimeout(() => setNotice(""), 1400);
   }
@@ -392,14 +406,25 @@ export function TraditionalColorsApp({ colors }: TraditionalColorsAppProps) {
           <p className="detail-family">{selectedColor.family}</p>
           <h2>{selectedColor.name}</h2>
           <div className="detail-swatch" style={{ background: rgbToCss(selectedColor.rgb) }} />
-          <div className="value-list">
-            <button type="button" onClick={() => copyText(selectedColor.hex)}>HEX {selectedColor.hex}</button>
-            <button type="button" onClick={() => copyText(rgbToText(selectedColor.rgb))}>{rgbToText(selectedColor.rgb)}</button>
-            <button type="button" onClick={() => copyText(cmykToText(selectedColor.cmyk))}>{cmykToText(selectedColor.cmyk)}</button>
-            <button type="button" onClick={() => copyText(`${cssVarName(selectedColor)}: ${selectedColor.hex};`)}>
-              {cssVarName(selectedColor)}
+          <div className="detail-actions" aria-label="颜色操作">
+            <button type="button" onClick={() => toggleFavorite(selectedColor.id)}>
+              {favorites.includes(selectedColor.id) ? "移出收藏" : "加入收藏"}
             </button>
+            <button type="button" onClick={() => copyText(selectedColor.hex)}>复制 HEX</button>
+            <button type="button" onClick={() => copyText(formatColorAll(selectedColor))}>复制全部</button>
           </div>
+          <section className="detail-values">
+            <h3>色值</h3>
+            <div className="detail-value-list">
+              {getDetailRows(selectedColor).map(row => (
+                <div className="detail-value-row" key={row.label}>
+                  <span>{row.label}</span>
+                  <code>{row.value}</code>
+                  <button type="button" onClick={() => copyText(row.copyText)}>复制</button>
+                </div>
+              ))}
+            </div>
+          </section>
           <section>
             <h3>来源与用途</h3>
             <p>{selectedColor.source}</p>
@@ -425,14 +450,20 @@ export function TraditionalColorsApp({ colors }: TraditionalColorsAppProps) {
             <span>HEX 色值</span>
             <input value={draftHex} onChange={event => setDraftHex(event.target.value)} placeholder="#C35C6A" />
           </label>
-          <label className="field">
+          <div className="field">
             <span>专业调色器</span>
-            <input
-              type="color"
-              value={normalizedDraftHex || "#C35C6A"}
-              onChange={event => setDraftHex(event.target.value)}
-            />
-          </label>
+            <div className="picker-entry">
+              <button type="button" onClick={() => setPickerOpen(true)}>打开调色器</button>
+              <label>
+                <span>系统取色</span>
+                <input
+                  type="color"
+                  value={normalizedDraftHex || "#C35C6A"}
+                  onChange={event => setDraftHex(event.target.value)}
+                />
+              </label>
+            </div>
+          </div>
           <div className="compare-row" aria-label="相似颜色">
             {similarColors.length ? (
               similarColors.map(item => (
@@ -464,9 +495,41 @@ export function TraditionalColorsApp({ colors }: TraditionalColorsAppProps) {
         </aside>
       )}
 
+      {pickerOpen && (
+        <ProfessionalColorPicker
+          value={draftHex}
+          colors={paletteSourceColors}
+          onApply={hex => {
+            setDraftHex(hex);
+            setPickerOpen(false);
+          }}
+          onClose={() => setPickerOpen(false)}
+        />
+      )}
+
       {notice && <p className="toast" role="status">{notice}</p>}
     </>
   );
+}
+
+function getDetailRows(color: TraditionalColor) {
+  const cssValue = `${cssVarName(color)}: ${color.hex};`;
+  return [
+    { label: "HEX", value: color.hex, copyText: color.hex },
+    { label: "RGB", value: rgbToText(color.rgb), copyText: rgbToText(color.rgb) },
+    { label: "CMYK", value: cmykToText(color.cmyk), copyText: cmykToText(color.cmyk) },
+    { label: "CSS", value: cssValue, copyText: cssValue }
+  ];
+}
+
+function formatColorAll(color: TraditionalColor): string {
+  return [
+    `${color.name} / ${color.family}`,
+    `HEX ${color.hex}`,
+    rgbToText(color.rgb),
+    cmykToText(color.cmyk),
+    `${cssVarName(color)}: ${color.hex};`
+  ].join("\n");
 }
 
 function filterChipStyle(
